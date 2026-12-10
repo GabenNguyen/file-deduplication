@@ -11,13 +11,13 @@ class FileIndex {
   private final int groupByFileSizeCount;
   private final List<Map.Entry<Long, List<FileEntry>>> candidateGroups;
 
-  FileIndex(List<FileEntry> fileEntries, int skippedFileCount, int scannedFileCount) {
+  FileIndex(List<FileEntry> fileEntries, int scannedFileCount, int skippedFileCount) {
     Map<Long, List<FileEntry>> groupsByFileSize = fileEntries.stream()
         .collect(Collectors.groupingBy(FileEntry::fileSize));
 
     this.collectedFileCount = fileEntries.size();
-    this.skippedFileCount = skippedFileCount;
     this.scannedFileCount = scannedFileCount;
+    this.skippedFileCount = skippedFileCount;
     this.groupByFileSizeCount = groupsByFileSize.size();
     // candidate groups are the list containing two files with the same file size
     // ordered from large to small size
