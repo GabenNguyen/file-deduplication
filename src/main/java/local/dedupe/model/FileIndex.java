@@ -1,17 +1,19 @@
+package local.dedupe.model;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 // store and organise the scanned files
-class FileIndex {
+public class FileIndex {
   private final int collectedFileCount; // how many files have been collected during the scan
   private final int skippedFileCount; // might skip hidden files
   private final int scannedFileCount;
   private final int groupByFileSizeCount;
   private final List<Map.Entry<Long, List<FileEntry>>> candidateGroups;
 
-  FileIndex(List<FileEntry> fileEntries, int scannedFileCount, int skippedFileCount) {
+  public FileIndex(List<FileEntry> fileEntries, int scannedFileCount, int skippedFileCount) {
     Map<Long, List<FileEntry>> groupsByFileSize = fileEntries.stream()
         .collect(Collectors.groupingBy(FileEntry::fileSize));
 
@@ -27,11 +29,11 @@ class FileIndex {
 
   }
 
-  List<Map.Entry<Long, List<FileEntry>>> getCandidateGroups() {
+  public List<Map.Entry<Long, List<FileEntry>>> getCandidateGroups() {
     return candidateGroups;
   }
 
-  ScanSummary summariseScanResult() {
+  public ScanSummary summariseScanResult() {
     int candidateFileCount = candidateGroups.stream().mapToInt(group -> group.getValue().size()).sum();
 
     return new ScanSummary(collectedFileCount, skippedFileCount, scannedFileCount, groupByFileSizeCount,

@@ -1,7 +1,11 @@
+package local.dedupe.scan;
+
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 
-class DefaultFileFilter implements FileFilter {
+import local.dedupe.cli.CliArguments;
+
+public class DefaultFileFilter implements FileFilter {
   @Override
   public boolean accept(CliArguments arguments, Path path, BasicFileAttributes attributes) {
     if (path.equals(arguments.rootDir()))

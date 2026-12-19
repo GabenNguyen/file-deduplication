@@ -1,10 +1,14 @@
+package local.dedupe.cli;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import local.dedupe.error.UsageException;
 
 /**
  * Parse the user commands from the terminal
  */
-class CliParser implements ArgumentsParser {
+public class CliParser implements ArgumentsParser {
   private static final Path DEFAULT_ROOT_PATH = Path.of("."); // default path would be the current directory
   private static final long DEFAULT_MIN_FILE_SIZE = 0L; // no min file size by default
 
@@ -89,6 +93,6 @@ class CliParser implements ArgumentsParser {
   }
 
   private String help() {
-    return "java -cp out local.dedupe.Dedupe [--dir PATH] [--min-size N[k|m|g]] [--apply|--undo]";
+    return "java -cp out local.dedupe.app.Dedupe [--dir PATH] [--min-size N[k|m|g]] [--apply|--undo]";
   }
 }

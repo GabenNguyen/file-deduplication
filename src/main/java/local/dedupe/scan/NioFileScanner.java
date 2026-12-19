@@ -1,9 +1,15 @@
+package local.dedupe.scan;
+
 import java.util.Objects;
 
 // Scanning dependencies
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import local.dedupe.cli.CliArguments;
+import local.dedupe.error.ScanException;
+import local.dedupe.model.FileIndex;
 
 /**
  * Scans the directory tree starting from {@link CliArguments#rootDir()} using
@@ -14,10 +20,10 @@ import java.nio.file.Path;
  * scanning statistics.
  */
 
-class NioFileScanner implements FileScanner {
+public class NioFileScanner implements FileScanner {
   private final FileFilter filter;
 
-  NioFileScanner(FileFilter filter) {
+  public NioFileScanner(FileFilter filter) {
     this.filter = Objects.requireNonNull(filter, "filter cannot be null");
   }
 

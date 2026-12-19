@@ -1,4 +1,6 @@
-enum RunMode {
+package local.dedupe.cli;
+
+public enum RunMode {
   DRY_RUN("DRY_RUN"),
   APPLY("APPLY"),
   UNDO("UNDO");

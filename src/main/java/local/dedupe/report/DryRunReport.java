@@ -1,8 +1,15 @@
+package local.dedupe.report;
+
 import java.io.PrintStream;
 import java.util.List;
 import java.util.Map;
 
-class DryRunReport implements Report {
+import local.dedupe.cli.CliArguments;
+import local.dedupe.model.FileEntry;
+import local.dedupe.model.FileIndex;
+import local.dedupe.model.ScanSummary;
+
+public class DryRunReport implements Report {
   @Override
   public void writeTo(PrintStream output, CliArguments arguments, FileIndex fileIndex) {
     ScanSummary summary = fileIndex.summariseScanResult();
