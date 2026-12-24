@@ -26,7 +26,7 @@ public class CliParser implements ArgumentsParser {
           defaultMinSize = parseFileSize(getRequiredAgrValue(args, ++argIndex, "--min-size")); // similar
         case "--apply", "-a" -> runMode = RunMode.APPLY;
         case "--undo", "-u" -> runMode = RunMode.UNDO;
-        default -> throw new UsageException("unknown flag: " + args[argIndex] + "\n" + help());
+        default -> throw new UsageException("unknown flag: " + args[argIndex] + "\n" + "usage: " + help());
       }
     }
 
@@ -37,7 +37,8 @@ public class CliParser implements ArgumentsParser {
       throw new UsageException("not a directory: " + normalisedDir);
     }
 
-    return new CliArguments(root, defaultMinSize, runMode);
+    // Return the tidy full path so later path lookups match absolute paths.
+    return new CliArguments(normalisedDir, defaultMinSize, runMode);
 
   }
 
