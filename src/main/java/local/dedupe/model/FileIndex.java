@@ -11,6 +11,7 @@ public class FileIndex {
   private final int skippedFileCount; // might skip hidden files
   private final int scannedFileCount;
   private final int groupByFileSizeCount;
+  private final List<FileEntry> scannedFiles;
   private final List<Map.Entry<Long, List<FileEntry>>> candidateGroups;
 
   public FileIndex(List<FileEntry> fileEntries, int scannedFileCount, int skippedFileCount) {
@@ -21,6 +22,7 @@ public class FileIndex {
     this.scannedFileCount = scannedFileCount;
     this.skippedFileCount = skippedFileCount;
     this.groupByFileSizeCount = groupsByFileSize.size();
+    this.scannedFiles = List.copyOf(fileEntries);
     // candidate groups are the list containing two files with the same file size
     // ordered from large to small size
     this.candidateGroups = groupsByFileSize.entrySet().stream().filter(group -> group.getValue().size() > 1)
@@ -31,6 +33,10 @@ public class FileIndex {
 
   public List<Map.Entry<Long, List<FileEntry>>> getCandidateGroups() {
     return candidateGroups;
+  }
+
+  public List<FileEntry> getScannedFiles() {
+    return scannedFiles;
   }
 
   public ScanSummary summariseScanResult() {
