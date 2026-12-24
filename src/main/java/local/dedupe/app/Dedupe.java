@@ -1,57 +1,84 @@
 package local.dedupe.app;
 
-import java.io.PrintStream;
 import java.util.Objects;
 
-import local.dedupe.cli.ArgumentsParser;
 import local.dedupe.cli.CliArguments;
 import local.dedupe.cli.CliParser;
 import local.dedupe.error.DedupeException;
 import local.dedupe.hash.Sha256FileHasher;
 import local.dedupe.model.DuplicateScanResult;
 import local.dedupe.model.FileIndex;
+import local.dedupe.plan.MovePlan;
+import local.dedupe.plan.MovePlanner;
 import local.dedupe.report.DuplicateScanReporter;
-import local.dedupe.report.ScanReporter;
+import local.dedupe.report.MovePlanReporter;
 import local.dedupe.scan.DefaultFileFilter;
 import local.dedupe.scan.DuplicateDetector;
-import local.dedupe.scan.FileScanner;
 import local.dedupe.scan.NioFileScanner;
 
+/**
+ * The front door of the tool.
+ * It connects the helpers and runs them in order.
+ */
 public class Dedupe {
-  private final ArgumentsParser argumentParser;
-  private final FileScanner directoryScanner;
-  private final DuplicateDetector duplicateDetector;
-  private final ScanReporter scanReporter;
-  private final PrintStream output;
 
-  public Dedupe(ArgumentsParser argumentParser, FileScanner directoryScanner,
-      DuplicateDetector duplicateDetector, ScanReporter scanReporter, PrintStream output) {
-    this.argumentParser = Objects.requireNonNull(argumentParser, "argumentParser must not be null");
-    this.directoryScanner = Objects.requireNonNull(directoryScanner, "directoryScanner must not be null");
-    this.duplicateDetector = Objects.requireNonNull(duplicateDetector, "duplicateDetector must not be null");
-    this.scanReporter = Objects.requireNonNull(scanReporter, "scanReporter must not be null");
-    this.output = Objects.requireNonNull(output, "output must not be null");
+  private final DedupeServices services;
+
+  /**
+   * Keeps all app helpers in one object.
+   * How: store the grouped services and reject null.
+   * Why: avoids a seven-argument constructor.
+   */
+  public Dedupe(DedupeServices services) {
+    this.services = Objects.requireNonNull(services, "services must not be null");
   }
 
+  /**
+   * Starts the tool.
+   * How: build the helpers, then run the app.
+   * Why: keeps wiring in one place so the flow stays easy to read.
+   */
   public static void main(String[] args) {
     try {
-      new Dedupe(
+      ScanStage scanStage = new ScanStage(
           new CliParser(),
           new NioFileScanner(new DefaultFileFilter()),
-          new DuplicateDetector(new Sha256FileHasher()),
+          new DuplicateDetector(new Sha256FileHasher()));
+
+      ReportStage reportStage = new ReportStage(
           new DuplicateScanReporter(),
-          System.out
-      ).run(args);
-    } catch (DedupeException e) {
-      System.err.println("error: " + e.getMessage());
+          new MovePlanReporter(),
+          System.out);
+
+      DedupeServices services = new DedupeServices(
+          scanStage,
+          reportStage,
+          new MovePlanner());
+
+      new Dedupe(services).run(args);
+    } catch (DedupeException error) {
+      System.err.println("error: " + error.getMessage());
       System.exit(2);
     }
   }
 
+  /**
+   * Runs the whole flow.
+   * How: parse, scan, find duplicates, report, plan, report plan.
+   * Why: one clear order makes the app easy to check after a year away.
+   */
   void run(String[] args) {
-    CliArguments arguments = argumentParser.parse(args); // Read what the person typed.
-    FileIndex fileIndex = directoryScanner.scan(arguments); // Walk the folder.
-    DuplicateScanResult result = duplicateDetector.findDuplicates(arguments, fileIndex); // Find copies.
-    scanReporter.writeReport(output, arguments, result); // Show the result.
+    ScanStage scan = services.scanStage();
+    ReportStage report = services.reportStage();
+
+    CliArguments choices = scan.argumentReader().parse(args);
+    FileIndex scannedFiles = scan.directoryWalker().scan(choices);
+    DuplicateScanResult duplicates = scan.duplicateFinder().findDuplicates(choices, scannedFiles);
+
+    report.duplicateReporter().writeReport(report.destination(), choices, duplicates);
+
+    MovePlan movePlan = services.movePlanner()
+        .createMovePlan(choices, scannedFiles, duplicates);
+    report.moveReporter().writePlan(report.destination(), choices, movePlan);
   }
 }
