@@ -31,7 +31,7 @@ public class MovePlanReporter implements PlanReporter {
     }
 
     output.println();
-    output.println("End of plan. No files were moved.");
+    output.println("End of plan.");
   }
 
   /**
@@ -41,11 +41,11 @@ public class MovePlanReporter implements PlanReporter {
    */
   private void printTitle(PrintStream output, CliArguments userChoices) {
     output.println("==================================================");
-    output.println("  MOVE PLAN - PREVIEW ONLY");
+    output.println("  MOVE PLAN");
     output.println("==================================================");
     output.println();
     output.println("Folder :  " + userChoices.rootDir());
-    output.println("Mode   :  " + userChoices.runMode().getLabel() + "  (nothing is moved)");
+    output.println("Mode   :  " + userChoices.runMode().getLabel());
   }
 
   /**

@@ -26,7 +26,7 @@ public class DuplicateScanReporter implements ScanReporter {
     printReviewCandidates(output, args, scanResult.candidateGroups());
     output.println();
 
-    output.println("End of report. No files were moved.");
+    output.println("End of report.");
   }
 
   // Tell the person this was only a preview and where we looked.
@@ -36,7 +36,7 @@ public class DuplicateScanReporter implements ScanReporter {
     output.println("==================================================");
     output.println();
     output.println("Folder :  " + args.rootDir());
-    output.println("Mode   :  " + args.runMode().getLabel() + "  (nothing is moved)");
+    output.println("Mode   :  " + args.runMode().getLabel());
   }
 
   // Show files that are the same from beginning to end.
