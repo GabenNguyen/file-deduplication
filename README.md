@@ -198,4 +198,4 @@ Two review artifacts were produced alongside the code and are stored in `~/Docum
 
 ## Collaboration
 
-This project was developed in collaboration with the **Hy4.1 flash** model (via OpenCode). The collaboration covered incremental design across slices 1–5, Java implementation, plain-language naming and documentation, assert-based self-checks and commit hygiene
+This project was developed in collaboration with the **Hy4.1 flash** model (via OpenCode). The collaboration covered incremental design across slices 1–5, Java implementation, plain-language naming and documentation, assert-based self-checks and commit hygiene.
