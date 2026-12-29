@@ -4,10 +4,12 @@ import java.util.Objects;
 
 import local.dedupe.cli.CliArguments;
 import local.dedupe.cli.CliParser;
+import local.dedupe.cli.RunMode;
 import local.dedupe.error.DedupeException;
 import local.dedupe.hash.Sha256FileHasher;
 import local.dedupe.model.DuplicateScanResult;
 import local.dedupe.model.FileIndex;
+import local.dedupe.plan.FileMover;
 import local.dedupe.plan.MovePlan;
 import local.dedupe.plan.MovePlanner;
 import local.dedupe.report.DuplicateScanReporter;
@@ -27,7 +29,7 @@ public class Dedupe {
   /**
    * Keeps all app helpers in one object.
    * How: store the grouped services and reject null.
-   * Why: avoids a seven-argument constructor.
+   * Why: avoids a long constructor.
    */
   public Dedupe(DedupeServices services) {
     this.services = Objects.requireNonNull(services, "services must not be null");
@@ -53,7 +55,8 @@ public class Dedupe {
       DedupeServices services = new DedupeServices(
           scanStage,
           reportStage,
-          new MovePlanner());
+          new MovePlanner(),
+          new FileMover());
 
       new Dedupe(services).run(args);
     } catch (DedupeException error) {
@@ -64,7 +67,7 @@ public class Dedupe {
 
   /**
    * Runs the whole flow.
-   * How: parse, scan, find duplicates, report, plan, report plan.
+   * How: read the choices, then either undo or scan, report, plan and move.
    * Why: one clear order makes the app easy to check after a year away.
    */
   void run(String[] args) {
@@ -72,6 +75,15 @@ public class Dedupe {
     ReportStage report = services.reportStage();
 
     CliArguments choices = scan.argumentReader().parse(args);
+
+    if (choices.runMode() == RunMode.UNDO) {
+      int filesRestored = services.fileMover().undoMoves(choices.rootDir());
+      report.destination().println(filesRestored == 0
+          ? "Nothing to undo."
+          : "Restored " + filesRestored + " file(s).");
+      return;
+    }
+
     FileIndex scannedFiles = scan.directoryWalker().scan(choices);
     DuplicateScanResult duplicates = scan.duplicateFinder().findDuplicates(choices, scannedFiles);
 
@@ -80,5 +92,10 @@ public class Dedupe {
     MovePlan movePlan = services.movePlanner()
         .createMovePlan(choices, scannedFiles, duplicates);
     report.moveReporter().writePlan(report.destination(), choices, movePlan);
+
+    if (choices.runMode() == RunMode.APPLY) {
+      int filesMoved = services.fileMover().moveFiles(movePlan, choices.rootDir());
+      report.destination().println("Moved " + filesMoved + " file(s). Run --undo to restore.");
+    }
   }
 }

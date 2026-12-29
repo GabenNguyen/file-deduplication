@@ -2,15 +2,17 @@ package local.dedupe.app;
 
 import java.util.Objects;
 
+import local.dedupe.plan.FileMover;
 import local.dedupe.plan.MovePlanner;
 
 /**
- * All helpers the app needs, grouped into three parts.
+ * All helpers the app needs, grouped in one place.
  */
 public record DedupeServices(
     ScanStage scanStage,
     ReportStage reportStage,
-    MovePlanner movePlanner) {
+    MovePlanner movePlanner,
+    FileMover fileMover) {
 
   /**
    * Checks every stage is present.
@@ -21,5 +23,6 @@ public record DedupeServices(
     Objects.requireNonNull(scanStage, "scanStage must not be null");
     Objects.requireNonNull(reportStage, "reportStage must not be null");
     Objects.requireNonNull(movePlanner, "movePlanner must not be null");
+    Objects.requireNonNull(fileMover, "fileMover must not be null");
   }
 }
