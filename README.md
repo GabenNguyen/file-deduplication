@@ -2,13 +2,13 @@
 
 A dependency-free Java 21 command-line tool for finding exact duplicate files and tidying a folder safely. Dedupe previews every change before touching disk, files one original per duplicate group by type and month, quarantines extra copies, and records each step so a single command can undo the run.
 
-| Property | Value |
-| --- | --- |
-| Runtime | Java 21 or newer |
-| Build | Maven 3 (`pom.xml`), no external dependencies |
-| Entry point | `local.dedupe.app.Dedupe` |
-| Modes | `DRY_RUN` (default), `APPLY`, `UNDO` |
-| Status | Slices 1–5 complete |
+| Property    | Value                                         |
+| ----------- | --------------------------------------------- |
+| Runtime     | Java 21 or newer                              |
+| Build       | Maven 3 (`pom.xml`), no external dependencies |
+| Entry point | `local.dedupe.app.Dedupe`                     |
+| Modes       | `DRY_RUN` (default), `APPLY`, `UNDO`          |
+| Status      | Slices 1–5 complete                           |
 
 ## Contents
 
@@ -59,13 +59,13 @@ A successful apply ends with `Moved N file(s). Run --undo to restore.`; a succes
 
 ## CLI reference
 
-| Flag | Short | Default | Description |
-| --- | --- | --- | --- |
-| `--dir PATH` | `-d` | current directory | Root folder to scan; normalised to an absolute path and validated as a directory |
-| `--min-size N` | `-ms` | `0` | Ignore files smaller than `N` bytes; optional `KB`, `MB` or `GB` suffix (case-insensitive) |
-| `--apply` | `-a` | off | Execute the move plan after confirmation |
-| `--undo` | `-u` | off | Reverse the last apply using `.dedupe-undo`; skips scanning and planning |
-| `--yes` | `-y` | off | Skip the apply confirmation prompt |
+| Flag           | Short | Default           | Description                                                                                |
+| -------------- | ----- | ----------------- | ------------------------------------------------------------------------------------------ |
+| `--dir PATH`   | `-d`  | current directory | Root folder to scan; normalised to an absolute path and validated as a directory           |
+| `--min-size N` | `-ms` | `0`               | Ignore files smaller than `N` bytes; optional `KB`, `MB` or `GB` suffix (case-insensitive) |
+| `--apply`      | `-a`  | off               | Execute the move plan after confirmation                                                   |
+| `--undo`       | `-u`  | off               | Reverse the last apply using `.dedupe-undo`; skips scanning and planning                   |
+| `--yes`        | `-y`  | off               | Skip the apply confirmation prompt                                                         |
 
 `RunMode` is `DRY_RUN` unless `--apply` or `--undo` is supplied. Flags are parsed by `CliParser` into the immutable `CliArguments` record; unknown or malformed flags raise `UsageException`.
 
@@ -106,10 +106,10 @@ args -> CliParser -> CliArguments
 
 The hidden file `.dedupe-undo` in the scanned root is an append-only UTF-8 log. Paths are Base64-encoded so spaces, tabs and non-ASCII filenames cannot break the line format. Two record kinds exist:
 
-| Marker | Fields | Meaning |
-| --- | --- | --- |
-| `M` | `M<TAB>base64(originalPath)<TAB>base64(newPath)` | One completed file move |
-| `D` | `D<TAB>base64(createdFolder)` | One folder created by this apply |
+| Marker | Fields                                           | Meaning                          |
+| ------ | ------------------------------------------------ | -------------------------------- |
+| `M`    | `M<TAB>base64(originalPath)<TAB>base64(newPath)` | One completed file move          |
+| `D`    | `D<TAB>base64(createdFolder)`                    | One folder created by this apply |
 
 Steps are logged in execution order and replayed in reverse by `--undo`. Each `M` step moves the file back; each `D` step deletes the folder only if it is empty. `--undo` first preflights that every moved file still exists and each original path is free, so it never overwrites a file added afterwards. If an undo fails partway, the remaining steps are written back atomically (temporary file plus `ATOMIC_MOVE`, with a `REPLACE_EXISTING` fallback), so `--undo` can be retried. Once all steps complete, the log is deleted.
 
@@ -181,13 +181,13 @@ To try the tool without touching real files, create a small folder with two iden
 
 Built incrementally across five slices, each committed separately with one-line `type: subject` messages:
 
-| Slice | Delivered |
-| --- | --- |
-| 1 | CLI parsing, core value types, file filter, NIO scanning, size index and dry-run preview |
-| 2 | SHA-256 edge/full hashing, concurrent duplicate detection and reporters |
-| 3 | Move planning, move-plan reporting and application wiring |
-| 4 | Move execution, append-only undo log, confirmation deferred, managed-folder skip on rescan |
-| 5 | Apply confirmation (`--yes`), and exact created-folder recording and cleanup on undo |
+| Slice | Delivered                                                                                  |
+| ----- | ------------------------------------------------------------------------------------------ |
+| 1     | CLI parsing, core value types, file filter, NIO scanning, size index and dry-run preview   |
+| 2     | SHA-256 edge/full hashing, concurrent duplicate detection and reporters                    |
+| 3     | Move planning, move-plan reporting and application wiring                                  |
+| 4     | Move execution, append-only undo log, confirmation deferred, managed-folder skip on rescan |
+| 5     | Apply confirmation (`--yes`), and exact created-folder recording and cleanup on undo       |
 
 ## Companion documentation
 
@@ -198,4 +198,4 @@ Two review artifacts were produced alongside the code and are stored in `~/Docum
 
 ## Collaboration
 
-This project was developed in collaboration with the **Hy4.1 flash** model (via OpenCode). The collaboration covered incremental design across slices 1–5, Java implementation, plain-language naming and documentation, assert-based self-checks, commit hygiene, and the preparation of the interview Q&A and data-flow diagram. Architecture decisions, slice scope and final review were directed by the repository owner.
+This project was developed in collaboration with the **Hy4.1 flash** model (via OpenCode). The collaboration covered incremental design across slices 1–5, Java implementation, plain-language naming and documentation, assert-based self-checks and commit hygiene
