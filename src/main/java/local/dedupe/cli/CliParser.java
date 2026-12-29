@@ -17,6 +17,7 @@ public class CliParser implements ArgumentsParser {
     Path root = DEFAULT_ROOT_PATH;
     long defaultMinSize = DEFAULT_MIN_FILE_SIZE;
     RunMode runMode = RunMode.DRY_RUN; // default mode
+    boolean skipConfirmation = false;
 
     for (int argIndex = 0; argIndex < args.length; argIndex++) {
       switch (args[argIndex]) {
@@ -26,6 +27,7 @@ public class CliParser implements ArgumentsParser {
           defaultMinSize = parseFileSize(getRequiredAgrValue(args, ++argIndex, "--min-size")); // similar
         case "--apply", "-a" -> runMode = RunMode.APPLY;
         case "--undo", "-u" -> runMode = RunMode.UNDO;
+        case "--yes", "-y" -> skipConfirmation = true;
         default -> throw new UsageException("unknown flag: " + args[argIndex] + "\n" + "usage: " + help());
       }
     }
@@ -38,7 +40,7 @@ public class CliParser implements ArgumentsParser {
     }
 
     // Return the tidy full path so later path lookups match absolute paths.
-    return new CliArguments(normalisedDir, defaultMinSize, runMode);
+    return new CliArguments(normalisedDir, defaultMinSize, runMode, skipConfirmation);
 
   }
 
@@ -94,6 +96,6 @@ public class CliParser implements ArgumentsParser {
   }
 
   private String help() {
-    return "java -cp out local.dedupe.app.Dedupe [--dir PATH] [--min-size N[k|m|g]] [--apply|--undo]";
+    return "java -cp out local.dedupe.app.Dedupe [--dir PATH] [--min-size N[k|m|g]] [--apply|--undo] [--yes]";
   }
 }

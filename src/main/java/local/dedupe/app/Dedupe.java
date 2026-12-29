@@ -1,5 +1,11 @@
 package local.dedupe.app;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Objects;
 
 import local.dedupe.cli.CliArguments;
@@ -94,8 +100,40 @@ public class Dedupe {
     report.moveReporter().writePlan(report.destination(), choices, movePlan);
 
     if (choices.runMode() == RunMode.APPLY) {
+      if (!choices.skipConfirmation() && !askPermission(report.destination())) {
+        report.destination().println("Cancelled. No files were moved.");
+        return;
+      }
       int filesMoved = services.fileMover().moveFiles(movePlan, choices.rootDir());
       report.destination().println("Moved " + filesMoved + " file(s). Run --undo to restore.");
     }
+  }
+
+  /**
+   * Asks the person to approve the plan before any file is moved.
+   * Why: the plan is previewed first, so nothing changes without a clear yes.
+   */
+  private boolean askPermission(PrintStream output) {
+    output.print("Apply this plan? [y/N] ");
+    output.flush();
+    try {
+      BufferedReader answerReader = new BufferedReader(
+          new InputStreamReader(System.in, StandardCharsets.UTF_8));
+      return approved(answerReader.readLine());
+    } catch (IOException error) {
+      return false;
+    }
+  }
+
+  /**
+   * Turns the typed answer into a yes or no.
+   * Why: y/yes in any capitalisation means yes; blank or nothing means no.
+   */
+  public static boolean approved(String typedAnswer) {
+    if (typedAnswer == null) {
+      return false;
+    }
+    String cleanAnswer = typedAnswer.trim().toLowerCase(Locale.ROOT);
+    return cleanAnswer.equals("y") || cleanAnswer.equals("yes");
   }
 }
