@@ -21,6 +21,17 @@ import local.dedupe.error.MoveFailedException;
 public final class FileMover {
 
   private static final String UNDO_LOG_NAME = ".dedupe-undo";
+  private static final String MOVE_MARKER = "M";
+  private static final String FOLDER_MARKER = "D";
+
+  private sealed interface UndoStep permits SavedMove, CreatedFolder {
+  }
+
+  private record SavedMove(Path originalPath, Path newPath) implements UndoStep {
+  }
+
+  private record CreatedFolder(Path folderPath) implements UndoStep {
+  }
 
   /**
    * Moves every file in the plan and writes down each move.
@@ -38,9 +49,12 @@ public final class FileMover {
     int movesDone = 0;
     try {
       for (PlannedMove move : plan.plannedMoves()) {
-        Files.createDirectories(move.destinationPath().getParent());
+        Path newParent = move.destinationPath().getParent();
+        List<Path> newFolders = foldersToCreate(newParent, rootDir);
+        Files.createDirectories(newParent);
+        saveFoldersToLog(undoLog, newFolders);
         Files.move(move.sourcePath(), move.destinationPath());
-        saveMoveToLog(undoLog, move);
+        appendStep(undoLog, new SavedMove(move.sourcePath(), move.destinationPath()));
         movesDone++;
       }
     } catch (IOException error) {
@@ -52,9 +66,9 @@ public final class FileMover {
   }
 
   /**
-   * Puts back the files moved by the last run.
-   * How: read the undo log and undo the moves in reverse order.
-   * Why: files return to their original folders, then the log is deleted.
+   * Puts back the files moved by the last run and removes the folders it created.
+   * How: replay the undo log backwards and delete it once every step is undone.
+   * Why: files return to their original folders without touching folders made by hand.
    */
   public int undoMoves(Path rootDir) {
     Path undoLog = rootDir.resolve(UNDO_LOG_NAME);
@@ -62,24 +76,48 @@ public final class FileMover {
       return 0;
     }
 
-    List<SavedMove> savedMoves = readUndoLog(undoLog);
-    checkBeforeUndoing(savedMoves);
+    List<UndoStep> steps = readUndoLog(undoLog);
+    checkBeforeUndoing(steps);
 
     int movesUndone = 0;
+    int stepsUndone = 0;
     try {
-      for (SavedMove savedMove : savedMoves.reversed()) {
-        Files.createDirectories(savedMove.originalPath().getParent());
-        Files.move(savedMove.newPath(), savedMove.originalPath());
-        movesUndone++;
+      for (UndoStep step : steps.reversed()) {
+        if (step instanceof SavedMove savedMove) {
+          Files.createDirectories(savedMove.originalPath().getParent());
+          Files.move(savedMove.newPath(), savedMove.originalPath());
+          movesUndone++;
+        } else if (step instanceof CreatedFolder createdFolder) {
+          try {
+            Files.delete(createdFolder.folderPath()); // only succeeds when empty
+          } catch (IOException ignored) {
+            // leave folders that still hold something, including ones made by hand
+          }
+        }
+        stepsUndone++;
       }
       Files.delete(undoLog);
     } catch (IOException error) {
-      writeUndoLog(undoLog, savedMoves.subList(0, savedMoves.size() - movesUndone));
+      writeUndoLog(undoLog, steps.subList(0, steps.size() - stepsUndone));
       throw new MoveFailedException(
           "undo stopped after " + movesUndone + " file(s); the rest are still in the log", error);
     }
 
     return movesUndone;
+  }
+
+  /**
+   * Finds the folders missing between the root and a destination folder, shallowest first.
+   * Why: undo needs to know exactly which folders this run created.
+   */
+  private List<Path> foldersToCreate(Path newParent, Path rootDir) {
+    List<Path> newFolders = new ArrayList<>();
+    Path currentFolder = newParent;
+    while (currentFolder != null && currentFolder.startsWith(rootDir) && !Files.exists(currentFolder)) {
+      newFolders.add(currentFolder);
+      currentFolder = currentFolder.getParent();
+    }
+    return newFolders.reversed();
   }
 
   /**
@@ -117,31 +155,37 @@ public final class FileMover {
    * Checks that every moved file is still in place and its old spot is free.
    * Why: undo must never overwrite a file you added yourself.
    */
-  private void checkBeforeUndoing(List<SavedMove> savedMoves) {
-    for (SavedMove savedMove : savedMoves) {
-      if (!Files.isRegularFile(savedMove.newPath())) {
-        throw new MoveFailedException("cannot undo; moved file is missing: " + savedMove.newPath());
-      }
-      if (Files.exists(savedMove.originalPath())) {
-        throw new MoveFailedException(
-            "cannot undo; old spot is taken: " + savedMove.originalPath());
+  private void checkBeforeUndoing(List<UndoStep> steps) {
+    for (UndoStep step : steps) {
+      if (step instanceof SavedMove savedMove) {
+        if (!Files.isRegularFile(savedMove.newPath())) {
+          throw new MoveFailedException("cannot undo; moved file is missing: " + savedMove.newPath());
+        }
+        if (Files.exists(savedMove.originalPath())) {
+          throw new MoveFailedException(
+              "cannot undo; old spot is taken: " + savedMove.originalPath());
+        }
       }
     }
   }
 
-  private void saveMoveToLog(Path undoLog, PlannedMove move) throws IOException {
-    String line = encodePaths(move.sourcePath(), move.destinationPath()) + System.lineSeparator();
-    Files.writeString(undoLog, line, StandardCharsets.UTF_8,
+  private void saveFoldersToLog(Path undoLog, List<Path> newFolders) throws IOException {
+    for (Path folderPath : newFolders) {
+      appendStep(undoLog, new CreatedFolder(folderPath));
+    }
+  }
+
+  private void appendStep(Path undoLog, UndoStep step) throws IOException {
+    Files.writeString(undoLog, encode(step) + System.lineSeparator(), StandardCharsets.UTF_8,
         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
   }
 
-  private void writeUndoLog(Path undoLog, List<SavedMove> savedMoves) {
+  private void writeUndoLog(Path undoLog, List<UndoStep> steps) {
     Path temporaryLog = undoLog.resolveSibling(UNDO_LOG_NAME + ".tmp");
     try {
       StringBuilder logText = new StringBuilder();
-      for (SavedMove savedMove : savedMoves) {
-        logText.append(encodePaths(savedMove.originalPath(), savedMove.newPath()))
-            .append(System.lineSeparator());
+      for (UndoStep step : steps) {
+        logText.append(encode(step)).append(System.lineSeparator());
       }
       Files.writeString(temporaryLog, logText.toString(), StandardCharsets.UTF_8);
       try {
@@ -155,36 +199,49 @@ public final class FileMover {
     }
   }
 
-  private List<SavedMove> readUndoLog(Path undoLog) {
+  private List<UndoStep> readUndoLog(Path undoLog) {
     try {
       List<String> lines = Files.readAllLines(undoLog, StandardCharsets.UTF_8);
-      List<SavedMove> savedMoves = new ArrayList<>(lines.size());
+      List<UndoStep> steps = new ArrayList<>(lines.size());
       for (String line : lines) {
-        if (line.isBlank()) {
-          continue;
+        if (!line.isBlank()) {
+          steps.add(decodeStep(line, undoLog));
         }
-        String[] pathParts = line.split("\t", 2);
-        if (pathParts.length != 2) {
-          throw new MoveFailedException("undo log is damaged: " + undoLog);
-        }
-        savedMoves.add(new SavedMove(
-            decodePath(pathParts[0], undoLog), decodePath(pathParts[1], undoLog)));
       }
-      return savedMoves;
+      return steps;
     } catch (IOException error) {
       throw new MoveFailedException("could not read the undo log: " + undoLog, error);
     }
   }
 
   /**
-   * Stores two paths on one line in a safe coded form.
-   * Why: coding them keeps spaces and odd characters from breaking the log.
+   * Stores one step on a line in a safe coded form.
+   * Why: coding the paths keeps spaces and odd characters from breaking the log.
    */
-  private String encodePaths(Path originalPath, Path newPath) {
+  private String encode(UndoStep step) {
     Base64.Encoder encoder = Base64.getEncoder();
-    return encoder.encodeToString(originalPath.toString().getBytes(StandardCharsets.UTF_8))
-        + "\t"
-        + encoder.encodeToString(newPath.toString().getBytes(StandardCharsets.UTF_8));
+    if (step instanceof SavedMove savedMove) {
+      return MOVE_MARKER + "\t"
+          + encodePath(encoder, savedMove.originalPath()) + "\t"
+          + encodePath(encoder, savedMove.newPath());
+    }
+    CreatedFolder createdFolder = (CreatedFolder) step;
+    return FOLDER_MARKER + "\t" + encodePath(encoder, createdFolder.folderPath());
+  }
+
+  private String encodePath(Base64.Encoder encoder, Path path) {
+    return encoder.encodeToString(path.toString().getBytes(StandardCharsets.UTF_8));
+  }
+
+  private UndoStep decodeStep(String line, Path undoLog) {
+    String[] parts = line.split("\t", 3);
+    if (parts.length == 3 && parts[0].equals(MOVE_MARKER)) {
+      return new SavedMove(decodePath(parts[1], undoLog), decodePath(parts[2], undoLog));
+    }
+    if (parts.length == 2 && parts[0].equals(FOLDER_MARKER)) {
+      return new CreatedFolder(decodePath(parts[1], undoLog));
+    }
+    throw new MoveFailedException("undo log is damaged: " + undoLog);
   }
 
   private Path decodePath(String codedPath, Path undoLog) {
@@ -193,8 +250,5 @@ public final class FileMover {
     } catch (IllegalArgumentException error) {
       throw new MoveFailedException("undo log is damaged: " + undoLog, error);
     }
-  }
-
-  private record SavedMove(Path originalPath, Path newPath) {
   }
 }
